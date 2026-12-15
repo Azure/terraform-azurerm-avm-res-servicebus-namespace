@@ -65,6 +65,26 @@ run "queue_role_assignments_use_queue_name" {
     azapi   = azapi.mock
   }
 
+  # Distinct queue IDs so scope assertions detect a role on the wrong queue.
+  override_resource {
+    target = azurerm_servicebus_queue.base_queues["sbq-orders"]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.ServiceBus/namespaces/test-namespace/queues/sbq-orders"
+    }
+  }
+  override_resource {
+    target = azurerm_servicebus_queue.forward_queues["sbq-forwarded"]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.ServiceBus/namespaces/test-namespace/queues/sbq-forwarded"
+    }
+  }
+  override_resource {
+    target = azurerm_servicebus_queue.base_queues["unnamed"]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.ServiceBus/namespaces/test-namespace/queues/unnamed"
+    }
+  }
+
   assert {
     condition = (
       length(azurerm_role_assignment.this) == 3 &&
@@ -76,5 +96,52 @@ run "queue_role_assignments_use_queue_name" {
       azurerm_role_assignment.this["Queue|receiver|unnamed"].principal_id == "00000000-0000-0000-0000-000000000003"
     )
     error_message = "Each queue role assignment must use the queue name as its scope key and target its own queue."
+  }
+}
+
+# A queue whose map key matches another queue's name planned before the fix but scoped the role to the other queue.
+run "queue_role_assignment_key_matches_other_queue_name" {
+  command = apply
+  providers = {
+    azurerm = azurerm.mock
+    azapi   = azapi.mock
+  }
+
+  variables {
+    queues = {
+      orders = {
+        name = "sbq-orders-v2"
+        role_assignments = {
+          sender = {
+            role_definition_id_or_name = "Azure Service Bus Data Sender"
+            principal_id               = "00000000-0000-0000-0000-000000000001"
+          }
+        }
+      }
+      legacy = {
+        name = "orders"
+      }
+    }
+  }
+
+  override_resource {
+    target = azurerm_servicebus_queue.base_queues["sbq-orders-v2"]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.ServiceBus/namespaces/test-namespace/queues/sbq-orders-v2"
+    }
+  }
+  override_resource {
+    target = azurerm_servicebus_queue.base_queues["orders"]
+    values = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.ServiceBus/namespaces/test-namespace/queues/orders"
+    }
+  }
+
+  assert {
+    condition = (
+      length(azurerm_role_assignment.this) == 1 &&
+      azurerm_role_assignment.this["Queue|sender|sbq-orders-v2"].scope == azurerm_servicebus_queue.base_queues["sbq-orders-v2"].id
+    )
+    error_message = "A queue role assignment must target the queue that declares it, even when another queue is named after its map key."
   }
 }
