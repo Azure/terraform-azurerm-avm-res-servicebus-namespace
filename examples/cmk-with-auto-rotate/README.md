@@ -39,10 +39,12 @@ locals {
 }
 
 module "regions" {
-  source  = "Azure/regions/azurerm"
-  version = "0.8.2"
+  source  = "Azure/avm-utl-regions/azurerm"
+  version = "0.15.0"
 
-  recommended_regions_only = true
+  location         = var.location
+  enable_telemetry = var.enable_telemetry
+  is_recommended   = true
 }
 
 resource "random_integer" "region_index" {
@@ -179,6 +181,14 @@ Type: `bool`
 
 Default: `true`
 
+### <a name="input_location"></a> [location](#input\_location)
+
+Description: The Azure region for this module's resources or telemetry deployment.
+
+Type: `string`
+
+Default: `"eastus"`
+
 ## Outputs
 
 No outputs.
@@ -195,9 +205,9 @@ Version: 0.2.0
 
 ### <a name="module_regions"></a> [regions](#module\_regions)
 
-Source: Azure/regions/azurerm
+Source: Azure/avm-utl-regions/azurerm
 
-Version: 0.8.2
+Version: 0.15.0
 
 ### <a name="module_servicebus"></a> [servicebus](#module\_servicebus)
 
